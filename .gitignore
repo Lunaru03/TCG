@@ -1,0 +1,10 @@
+# Compilados y objetos en C
+*.o
+*.out
+*.exe
+build/*
+!build/.gitkeep
+
+# Archivos temporales del editor
+.vscode/
+*.swp
