@@ -8,3 +8,5 @@ build/*
 # Archivos temporales del editor
 .vscode/
 *.swp
+programa
+src/core/programa
