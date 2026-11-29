@@ -8,6 +8,7 @@ typedef struct campo campo;
 typedef struct jugador jugador;
 typedef struct elemento_mano_o_mazo elemento_mano_o_mazo;
 typedef struct lista_mano_o_mazo lista_mano_o_mazo;
+typedef struct estack estack;
 // Mascara de bits para las 8 keywords (1 byte por carta)
 
 
@@ -67,6 +68,7 @@ typedef struct datos_artefacto
     efecto_accion activa;
     efecto_accion pasiva;
     int costo_activa;
+    bool flash;
 } datos_artefacto;
 
 typedef enum keywords
@@ -167,14 +169,20 @@ struct lista_mano_o_mazo
     int capacidad_maxima; // Capacidad maxima de la lista (5 para la mano, 30 para el mazo, 4 para el campo, etc.)
 };
 
-typedef struct estack
+struct estack
 {
-    
-}estack;
+    carta* carta;
+    contexto_efecto ctx;
+    int fila;
+    int col;
+    estack* sig;
+};
 
 typedef struct stack
 {
-    
+    estack* tope;
+    int n_elementos;
+
 }stack;
 
 
@@ -183,6 +191,7 @@ int iniciar_turno(partida* match);
 carta_instancia* elegir_criatura_campo(jugador* jugador_objetivo);
 int fase_principal(partida* match);
 int declarar_atacantes(partida* match);
+int ventana_reaccion(partida* match);
 int resolver_combate(partida* match);
 int aplicar_dano_criatura(carta_instancia* atacante, jugador* dueno_atacante, carta_instancia* objetivo, int dano, bool permite_trample);
 int fase_combate(partida* match);
@@ -212,5 +221,15 @@ elemento_mano_o_mazo* agarrar_carta(lista_mano_o_mazo* lista);
 carta* crear_carta_base(int ID, const char* nombre, int costo, const char* textbox, tipo_carta tipo);
 carta* crear_criatura(int ID, const char* nombre, int costo, const char* textbox,int ataque_base, int vida_base, int generacion_de_escudo_base, keywords keywords_base);
 carta* crear_hechizo(int ID, const char* nombre, int costo, const char* textbox,tipo_carta tipo_hechizo, efecto_fn fn, tipo_objetivo obj, int valor, bool es_instantaneo);
-carta* crear_artefacto(int ID, const char* nombre, int costo, const char* textbox, int costo_activa);
+carta* crear_artefacto(int ID, const char* nombre, int costo, const char* textbox, int costo_activa, int flash);
+estack* crear_estack(carta* carta, int fila, int col, contexto_efecto ctx);
+estack* push(stack* stack, carta* carta, int fila, int col, contexto_efecto ctx);
+estack* pop(stack* stack);
+int objetivo_sigue_en_campo(jugador* dueno, carta_instancia* objetivo);
+int resolver_stack(stack* pila);
+void efecto_robar_cartas(contexto_efecto* ctx);
+void efecto_mill_enemigo(contexto_efecto* ctx);
+void efecto_dano_jugador(contexto_efecto* ctx);
+void efecto_dano_criatura(contexto_efecto* ctx);
+void efecto_matar_criatura(contexto_efecto* ctx);
 #endif // MOTOR_TCG_H
