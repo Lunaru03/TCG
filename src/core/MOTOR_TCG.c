@@ -14,6 +14,48 @@ int main(int argc, char *argv[])
     return 0;
 }
 
+log_partida* inicializar_log()
+{
+    log_partida* log = (log_partida*)malloc(sizeof(log_partida));
+    if(!log)
+        return NULL;
+    log->eventos = (evento_partida*)calloc(64, sizeof(evento_partida));
+    if(!log->eventos)
+        return NULL;
+    log->cantidad = 0;
+    log->capacidad = 64;
+    return log;
+}
+
+int registrar_evento(log_partida* log, int fila, int col, int turno, int jugador_id, int carta_origen, int carta_objetivo, int valor, tipo_evento tipo, causa_evento causa)
+{
+    if(!log)
+        return 0;
+
+    if(log->cantidad >= log->capacidad)
+    {
+        int nueva_cap = log->capacidad * 2;
+        evento_partida* aux= realloc(log->eventos, sizeof(evento_partida) * nueva_cap);
+        if(!aux)
+            return 0;
+        log->eventos = aux;
+        log->capacidad = nueva_cap;
+    }
+
+    log->eventos[log->cantidad].carta_objetivo_id = carta_objetivo;
+    log->eventos[log->cantidad].carta_origen_id = carta_origen;
+    log->eventos[log->cantidad].col = col;
+    log->eventos[log->cantidad].fila = fila;
+    log->eventos[log->cantidad].jugador_id = jugador_id;
+    log->eventos[log->cantidad].seq = log->cantidad + 1;
+    log->eventos[log->cantidad].tipo = tipo;
+    log->eventos[log->cantidad].turno = turno;
+    log->eventos[log->cantidad].valor = valor;
+    log->eventos[log->cantidad].causa = causa;
+    log->cantidad++;
+    return 1;
+}
+
 int inicializar_partida(partida* match)
 {
     if(!match)
@@ -24,8 +66,9 @@ int inicializar_partida(partida* match)
     match->jugador1 = (jugador*)calloc(1, sizeof(jugador));
     match->jugador2 = (jugador*)calloc(1, sizeof(jugador));
     match->turno_actual = (turno*)calloc(1, sizeof(turno));
+    match->log = inicializar_log();
 
-    if(!match->jugador1 || !match->jugador2 || !match->turno_actual)
+    if(!match->jugador1 || !match->jugador2 || !match->turno_actual || !match->log)
         return 0;
 
     inicializar_jugador(match->jugador1);
@@ -85,8 +128,10 @@ int iniciar_turno(partida* match)
     elemento_mano_o_mazo* elemento_agarrado = agarrar_carta(jugador_actual->mazo);
     if(elemento_agarrado)
     {
+        int id_robada = elemento_agarrado->carta->ID;
         agregar_carta_a_lista(jugador_actual->mano, elemento_agarrado->carta);
         free(elemento_agarrado);
+        registrar_evento(match->log, -1, -1, match->turno_actual->numero_turno, ((jugador_actual == match->jugador1) ? 1 : 2), 0, id_robada, 1, EV_ROBAR_CARTAS, CAUSA_REGLA);
         printf("Jugador %s ha agarrado una carta de su mazo.\n", (jugador_actual == match->jugador1) ? "1" : "2");
     }
     else
@@ -95,6 +140,8 @@ int iniciar_turno(partida* match)
     }
     enderezar_campo(jugador_actual);
     match->turno_actual->fase_turno = 1; // Pasar a la fase principal
+    if(partida_sigue_activa(match) == 0) 
+        return 0;
     return 1;
 }
 
@@ -164,7 +211,7 @@ int fase_principal(partida* match)
             puts("Introduce el indice de la columna");
             scanf("%d", &c2);
             c2-=1;
-            mover_criatura(match, jugador_actual, f, c, f2, c2, true);
+            mover_criatura(match, jugador_actual, f, c, f2, c2, true, NULL);
         }
         printf("Jugador %s, ingrese el indice de la carta que desea jugar (0 para pasar): ", (jugador_actual == match->jugador1) ? "1" : "2");
         int indice;
@@ -207,23 +254,44 @@ int fase_principal(partida* match)
         tipo_objetivo req = OBJ_NINGUNO;
 
         if(carta->tipo == TIPO_HECHIZO_OFENSIVO || carta->tipo == TIPO_HECHIZO_UTILIDAD)
+        {
             req = carta->datos.hechizo.accion.objetivo_requerido;
+        }
         else if(carta->tipo == TIPO_CRIATURA && carta->datos.criatura.ETB.ejecutar)
             req = carta->datos.criatura.ETB.objetivo_requerido;
+        else if(carta->tipo == TIPO_ARTEFACTO && carta->datos.artefacto.ETB.ejecutar)
+            req = carta->datos.artefacto.ETB.objetivo_requerido;
 
         if(req == OBJ_CRIATURA_ENEMIGA)
         {
-            obj = elegir_criatura_campo(jugador_defensor);
-            if(!obj) 
-                continue;
+            if(jugador_defensor->campo.cantidad_cartas_en_campo > 0)
+            {
+                obj = elegir_criatura_campo(jugador_defensor);
+                if(!obj) 
+                    continue; //caso cancelar
             dueno_obj = jugador_defensor;
+            }
+            else if(carta->tipo == TIPO_HECHIZO_OFENSIVO || carta->tipo == TIPO_HECHIZO_UTILIDAD)
+            {
+                puts("No hay criaturas enemigas disponibles como objetivo.");
+                continue; // Un hechizo no se puede lanzar sin objetivo
+            }
         }
         else if(req == OBJ_CRIATURA_ALIADA)
         {
-            obj = elegir_criatura_campo(jugador_actual);
-            if(!obj) 
-                continue;
-            dueno_obj = jugador_actual;
+            if(jugador_actual->campo.cantidad_cartas_en_campo > 0)
+            {
+                obj = elegir_criatura_campo(jugador_actual);
+                if(!obj) 
+                    continue; // caso cancelar
+                dueno_obj = jugador_actual;
+            }
+            else if(carta->tipo == TIPO_HECHIZO_OFENSIVO || carta->tipo == TIPO_HECHIZO_UTILIDAD)
+            {
+                puts("No hay criaturas aliadas disponibles como objetivo.");
+                continue; // Un hechizo no se puede lanzar sin objetivo
+            }
+            
         }
 
         char* nombre_jugada = carta->nombre;
@@ -239,7 +307,10 @@ int fase_principal(partida* match)
         if(jugar_carta(jugador_actual, jugador_defensor, indice, obj, dueno_obj, f, c))
         {
             printf("Jugador %s ha jugado la carta: %s (Mana restante: %d)\n", (jugador_actual == match->jugador1) ? "1" : "2", nombre_jugada, jugador_actual->mana_actual);
+            if(partida_sigue_activa(match) == 0)
+                return 0;
             imprimir_mano(jugador_actual);
+            
         }
         else
         {
@@ -467,15 +538,35 @@ int ventana_reaccion(partida* match)
 
             if(req == OBJ_CRIATURA_ENEMIGA)
             {
-                obj = elegir_criatura_campo(rival);
-                if(!obj) continue;
-                dueno_obj = rival;
+                if(rival->campo.cantidad_cartas_en_campo > 0)
+                {
+                    obj = elegir_criatura_campo(rival);
+                    if(!obj) 
+                        continue; //caso cancelar
+                    dueno_obj = rival; 
+                }
+                else if(c->tipo == TIPO_HECHIZO_OFENSIVO || c->tipo == TIPO_HECHIZO_UTILIDAD)
+                {
+                    puts("No hay criaturas enemigas disponibles como objetivo.");
+                    continue; // Un hechizo no se puede lanzar sin objetivo
+                }
+                
             }
             else if(req == OBJ_CRIATURA_ALIADA)
             {
-                obj = elegir_criatura_campo(activo);
-                if(!obj) continue;
-                dueno_obj = activo;
+                if(activo->campo.cantidad_cartas_en_campo > 0)
+                {
+                    obj = elegir_criatura_campo(activo);
+                    if(!obj) 
+                        continue; // caso cancelar
+                    dueno_obj = activo;
+                }
+                else if(c->tipo == TIPO_HECHIZO_OFENSIVO || c->tipo == TIPO_HECHIZO_UTILIDAD)
+                {
+                    puts("No hay criaturas aliadas disponibles como objetivo.");
+                    continue; // Un hechizo no se puede lanzar sin objetivo
+                }
+                
             }
 
             // Elegir casilla si es criatura con Flash
@@ -505,13 +596,19 @@ int ventana_reaccion(partida* match)
                 .enemigo = rival,
                 .objetivo = obj,
                 .dueno_objetivo = dueno_obj,
-                .valor = valor_efecto
+                .valor = valor_efecto,
+                .carta_id = carta_apilada->ID,
+                .causa = (carta_apilada->tipo == TIPO_HECHIZO_OFENSIVO || carta_apilada->tipo == TIPO_HECHIZO_UTILIDAD) ? CAUSA_HECHIZO : CAUSA_ETB
             };
+
+            int id_obj = obj ? obj->carta_base->ID : (pila.tope ? pila.tope->carta->ID : 0);
+            int f_log = (carta_apilada->tipo == TIPO_CRIATURA) ? f : -1;
+            int c_log = (carta_apilada->tipo == TIPO_CRIATURA) ? col : -1;
 
             push(&pila, carta_apilada, f, col, ctx);
             printf("Jugador %s agrego %s a la pila (Mana restante: %d)\n", (activo == match->jugador1) ? "1" : "2", carta_apilada->nombre, activo->mana_actual);
+            registrar_evento(match->log, f_log, c_log, match->turno_actual->numero_turno, ((activo == match->jugador1) ? 1 : 2 ), carta_apilada->ID, id_obj, valor_efecto, EV_REACCION_PILA, CAUSA_REACCION);
 
-            // Al apilar algo nuevo, el rival vuelve a tener oportunidad de responder
             pases_consecutivos = 0;
             break;
         }
@@ -522,7 +619,7 @@ int ventana_reaccion(partida* match)
     if(pila.tope)
     {
         puts("\n--- Resolviendo pila de efectos (LIFO) ---");
-        resolver_stack(&pila);
+        resolver_stack(&pila, match);
     }
 
     if(verificar_vida(jugador_actual) == 0 || verificar_vida(jugador_defensor) == 0)
@@ -575,15 +672,20 @@ int resolver_combate(partida* match)
 
         int dano_a_jugador = 0;
 
+        int id_atk = atk->carta_base->ID;
+        int id_def = def ? def->carta_base->ID : 0;
+        int id_def2 = def2 ? def2->carta_base->ID : 0;
+        int asesina_de_atk = id_def ? id_def : id_def2;
+
         if(def)
         {
             // Choque en frontlane: ambos intercambian dano
-            aplicar_dano_criatura(def, jugador_defensor, atk, def->ataque_actual, false);
-            int sobrante = aplicar_dano_criatura(atk, jugador_actual, def, atk->ataque_actual, true);
+            aplicar_dano_criatura(def, jugador_defensor, atk, def->ataque_actual, false, 0, i);
+            int sobrante = aplicar_dano_criatura(atk, jugador_actual, def, atk->ataque_actual, true, 0, i);
 
             // Cascada de trample: backlane (sin contraataque) -> jugador
             if(sobrante > 0 && def2)
-                sobrante = aplicar_dano_criatura(atk, jugador_actual, def2, sobrante, true);
+                sobrante = aplicar_dano_criatura(atk, jugador_actual, def2, sobrante, true, 1, i);
 
             if(sobrante > 0)
                 dano_a_jugador = sobrante;
@@ -591,8 +693,8 @@ int resolver_combate(partida* match)
         else if(def2)
         {
             // Sin frontlaner valido: choca directo contra el backlaner
-            aplicar_dano_criatura(def2, jugador_defensor, atk, def2->ataque_actual, false);
-            int sobrante = aplicar_dano_criatura(atk, jugador_actual, def2, atk->ataque_actual, true);
+            aplicar_dano_criatura(def2, jugador_defensor, atk, def2->ataque_actual, false, 0, i);
+            int sobrante = aplicar_dano_criatura(atk, jugador_actual, def2, atk->ataque_actual, true, 1, i);
 
             if(sobrante > 0)
                 dano_a_jugador = sobrante;
@@ -609,13 +711,15 @@ int resolver_combate(partida* match)
             jugador_defensor->HP -= dano_a_jugador;
             if(atk->keywords_actuales & KW_LIFELINK)
                 jugador_actual->HP += dano_a_jugador;
+
+            registrar_evento(match->log, 0, i, match->turno_actual->numero_turno, ((jugador_actual == match->jugador1) ? 1 : 2), id_atk, 0, dano_a_jugador, EV_DANO_JUGADOR, CAUSA_COMBATE);
         }
 
         // Mandar al cementerio al final del intercambio para no liberar punteros antes de tiempo
         if(atk->vida_actual <= 0)
         {
             printf("La criatura atacante %s murio!\n", atk->carta_base->nombre);
-            mandar_al_cementerio(jugador_actual, atk);
+            mandar_al_cementerio(jugador_actual, atk, asesina_de_atk, CAUSA_COMBATE);
         }
         else
         {
@@ -625,13 +729,13 @@ int resolver_combate(partida* match)
         if(def && def->vida_actual <= 0)
         {
             printf("La criatura defensora %s murio!\n", def->carta_base->nombre);
-            mandar_al_cementerio(jugador_defensor, def);
+            mandar_al_cementerio(jugador_defensor, def, id_atk, CAUSA_COMBATE);
         }
 
         if(def2 && def2->vida_actual <= 0)
         {
             printf("La criatura defensora %s murio!\n", def2->carta_base->nombre);
-            mandar_al_cementerio(jugador_defensor, def2);
+            mandar_al_cementerio(jugador_defensor, def2, id_atk, CAUSA_COMBATE);
         }
 
         if(verificar_vida(jugador_defensor) == 0)
@@ -644,7 +748,7 @@ int resolver_combate(partida* match)
 // Aplica dano de una criatura a otra (escudo, deathtouch, lifelink y sobrante de trample).
 // Regresa el dano sobrante si permite_trample es true y el atacante tiene KW_TRAMPLE; si no, 0.
 int aplicar_dano_criatura(carta_instancia* atacante, jugador* dueno_atacante,
-                          carta_instancia* objetivo, int dano, bool permite_trample)
+                          carta_instancia* objetivo, int dano, bool permite_trample, int fila_obj, int col_obj)
 {
     if(!atacante || !objetivo || dano <= 0)
         return 0;
@@ -683,6 +787,8 @@ int aplicar_dano_criatura(carta_instancia* atacante, jugador* dueno_atacante,
     if(atacante->keywords_actuales & KW_LIFELINK)
         dueno_atacante->HP += dano_aplicado;
 
+    registrar_evento(match->log, fila_obj, col_obj, match->turno_actual->numero_turno, ((dueno_atacante == match->jugador1) ? 1 : 2), atacante->carta_base->ID, objetivo->carta_base->ID, dano_aplicado, EV_DANO_CRIATURA, CAUSA_COMBATE);
+
     return sobrante;
 }
 
@@ -711,6 +817,8 @@ int finalizar_turno(partida* match)
     match->turno_actual->jugador_actual = temporal;
     match->turno_actual->numero_turno++;
     match->turno_actual->fase_turno = 0;
+    if(partida_sigue_activa(match) == 0) 
+        return 0;
     return 1;
 }
 
@@ -725,21 +833,42 @@ int bucle_principal()
     while(1)
     {
         if(match->turno_actual->fase_turno == 0)
-            iniciar_turno(match);
+        {
+            if(iniciar_turno(match) == 0)
+                break;
+        }
 
         if(match->turno_actual->fase_turno == 1)
-            fase_principal(match);
+        {
+            if(fase_principal(match) == 0)
+                break;
+        }
 
         if(match->turno_actual->fase_turno == 2)
         {
             if(fase_combate(match) == 0)
-                return 0;
+                break;
         }
 
         if(match->turno_actual->fase_turno == 3)
-            finalizar_turno(match);
+        {
+            if(finalizar_turno(match) == 0)
+                break;
+        }
     }
+    char nombre_archivo[64];
+    snprintf(nombre_archivo, sizeof(nombre_archivo), "partida_%ld.json", (long)time(NULL));
+    exportar_log_json(match, nombre_archivo);
     return 0;
+}
+
+int partida_sigue_activa(partida* match)
+{
+    if(verificar_vida(match->jugador1) == 0)
+        return 0;
+    if(verificar_vida(match->jugador2) == 0)
+        return 0;
+    return 1;
 }
 
 elemento_mano_o_mazo* obtener_carta_mano(lista_mano_o_mazo* mano, int indice_mano)
@@ -776,7 +905,12 @@ int jugar_carta(jugador* lanzador, jugador* enemigo, int indice_mano,
     // Ya paso todo, ahora si cobramos mana y sacamos la carta de la mano
         lanzador->mana_actual -= carta_v->costo;
     carta* carta_jugada = eliminar_carta_jugada(lanzador->mano, indice_mano);
-    
+    int valor = 0;
+
+    int id_obj = objetivo ? objetivo->carta_base->ID : 0;
+    int f_log = (carta_jugada->tipo == TIPO_CRIATURA) ? fila : -1;
+    int c_log = (carta_jugada->tipo == TIPO_CRIATURA) ? col : -1;
+    registrar_evento(match->log, f_log, c_log, match->turno_actual->numero_turno, ((lanzador == match->jugador1) ? 1 : 2 ), carta_jugada->ID, id_obj, carta_jugada->costo, EV_JUGAR_CARTA, CAUSA_ACCION_TURNO);
     switch (carta_jugada->tipo)
     {
         case TIPO_CRIATURA:
@@ -792,8 +926,11 @@ int jugar_carta(jugador* lanzador, jugador* enemigo, int indice_mano,
                     .objetivo = objetivo,
                     .dueno_objetivo = dueno_objetivo,
                     .valor = carta_jugada->datos.criatura.ETB.valor,
+                    .carta_id = carta_jugada->ID,
+                    .causa = CAUSA_ETB
                 };
                 carta_jugada->datos.criatura.ETB.ejecutar(&ctx);
+                valor = carta_jugada->datos.criatura.ETB.valor;
             }
             break;
 
@@ -807,9 +944,12 @@ int jugar_carta(jugador* lanzador, jugador* enemigo, int indice_mano,
                     .enemigo = enemigo,
                     .objetivo = objetivo,
                     .dueno_objetivo = dueno_objetivo,
-                    .valor = carta_jugada->datos.hechizo.accion.valor
+                    .valor = carta_jugada->datos.hechizo.accion.valor,
+                    .carta_id = carta_jugada->ID,
+                    .causa = CAUSA_HECHIZO
                 };
                 carta_jugada->datos.hechizo.accion.ejecutar(&ctx);
+                valor = carta_jugada->datos.hechizo.accion.valor;
             }
             agregar_carta_a_lista(lanzador->cementerio, carta_jugada);
             break;
@@ -829,9 +969,12 @@ int jugar_carta(jugador* lanzador, jugador* enemigo, int indice_mano,
                             .enemigo = enemigo,
                             .objetivo = objetivo,
                             .dueno_objetivo = dueno_objetivo,
-                            .valor = carta_jugada->datos.artefacto.ETB.valor
+                            .valor = carta_jugada->datos.artefacto.ETB.valor,
+                            .carta_id = carta_jugada->ID,
+                            .causa = CAUSA_ETB
                         };
                         carta_jugada->datos.artefacto.ETB.ejecutar(&ctx);
+                        valor = carta_jugada->datos.artefacto.ETB.valor; 
                     }
                     break;
                 }
@@ -899,8 +1042,7 @@ carta_instancia* crear_carta_instancia(carta* carta_base)
 int revolver_mazo(jugador* jugador_actual)
 {
     if(!jugador_actual || !jugador_actual->mazo) 
-        return 0; //Comprobacion de puntero nulo
-    // Implementacion de la logica para revolver el mazo del jugador
+        return 0; 
     printf("Revolviendo el mazo del jugador...\n");
     carta* cartas[30]= {NULL};
     elemento_mano_o_mazo* carta_actual = agarrar_carta(jugador_actual->mazo);
@@ -919,12 +1061,13 @@ int revolver_mazo(jugador* jugador_actual)
     for(int i = 0; i<jugador_actual->mazo->tamano_actual; i++)
         agregar_carta_a_lista(jugador_actual->mazo, cartas[i]);
     
-    return 1; // exito
+    return 1;
 }
+
 int imprimir_estado_jugador(jugador* jugador_actual)
 {
     if(!jugador_actual)
-        return 0; //Comprobacion de puntero nulo
+        return 0; 
     printf("Estado del Jugador:\n");
     printf("HP: %d\n", jugador_actual->HP);
     printf("Mana Actual: %d\n", jugador_actual->mana_actual);
@@ -933,7 +1076,7 @@ int imprimir_estado_jugador(jugador* jugador_actual)
     printf("Cartas en Mazo: %d\n", jugador_actual->mazo->tamano_actual);
     printf("Cartas en Cementerio: %d\n", jugador_actual->cementerio->tamano_actual);
     printf("Cartas en Campo: %d\n", jugador_actual->campo.cantidad_cartas_en_campo);
-    return 1; // exito
+    return 1; 
 }
 
 int imprimir_mano(jugador* jugador_actual)
@@ -977,7 +1120,7 @@ int imprimir_mano(jugador* jugador_actual)
 
 // es_accion_tactica = true (Fase Principal: cobra 1 mana, agota y gasta el limite del turno)
 // es_accion_tactica = false (Hechizo/Activa: solo mueve la pieza si la casilla destino esta libre)
-int mover_criatura(partida* match, jugador* dueno, int f_orig, int c_orig, int f_dest, int c_dest, bool es_accion_tactica)
+int mover_criatura(partida* match, jugador* dueno, int f_orig, int c_orig, int f_dest, int c_dest, bool es_accion_tactica, contexto_efecto* ctx)
 {
     if (!dueno || f_orig < 0 || f_orig > 1 || c_orig < 0 || c_orig > 3) 
         return 0;
@@ -1002,13 +1145,21 @@ int mover_criatura(partida* match, jugador* dueno, int f_orig, int c_orig, int f
 
     dueno->campo.cartas_en_campo[f_dest][c_dest] = unidad;
     dueno->campo.cartas_en_campo[f_orig][c_orig] = NULL;
+    
+    int carta_id = 0;
+    if(ctx)
+        carta_id = ctx->carta_id;
+    if(es_accion_tactica)
+        registrar_evento(match->log, f_dest, c_dest, match->turno_actual->numero_turno, ((dueno == match->jugador1) ? 1 : 2 ), carta_id , unidad->carta_base->ID, 0, EV_MOVER_CRIATURA, CAUSA_ACCION_TURNO);
+    else
+        registrar_evento(match->log, f_dest, c_dest, match->turno_actual->numero_turno, ((dueno == match->jugador1) ? 1 : 2 ), carta_id , unidad->carta_base->ID, 0, EV_MOVER_CRIATURA, CAUSA_HECHIZO);
     return 1;
 }
 
 int enderezar_campo(jugador* jugador_actual)
 {
     if(!jugador_actual)
-        return 0; //Comprobacion de puntero nulo
+        return 0; 
     for(int i = 0; i <2; i++)
     {
         for(int j=0; j<4; j++)
@@ -1023,29 +1174,31 @@ int enderezar_campo(jugador* jugador_actual)
             }  
         }  
     }
-    return 1; // exito
+    return 1; 
 }
 
-// Busca la instancia en el campo por su puntero, la manda al cementerio y libera su memoria
-int mandar_al_cementerio(jugador* jugador, carta_instancia* muerta) 
+int mandar_al_cementerio(jugador* dueno, carta_instancia* muerta, int carta_asesina_id, causa_evento causa)
 {
-    if (!jugador || !muerta) 
+    if (!dueno || !muerta)
         return 0;
 
-    for (int i = 0; i < 2; i++) 
+    for (int i = 0; i < 2; i++)
     {
-        for(int j = 0; j < 4; j++)
+        for (int j = 0; j < 4; j++)
         {
-            if(jugador->campo.cartas_en_campo[i][j] == muerta) 
+            if (dueno->campo.cartas_en_campo[i][j] == muerta)
             {
-                jugador->campo.cartas_en_campo[i][j] = NULL;
-                jugador->campo.cantidad_cartas_en_campo--;
-                agregar_carta_a_lista(jugador->cementerio, muerta->carta_base);
+                registrar_evento(match->log, i, j, match->turno_actual->numero_turno,
+                                 ((dueno == match->jugador1) ? 1 : 2), carta_asesina_id, muerta->carta_base->ID,
+                                 0, EV_MUERTE_CRIATURA, causa);
+
+                dueno->campo.cartas_en_campo[i][j] = NULL;
+                dueno->campo.cantidad_cartas_en_campo--;
+                agregar_carta_a_lista(dueno->cementerio, muerta->carta_base);
                 free(muerta);
                 return 1;
             }
         }
-        
     }
     return 0;
 }
@@ -1053,7 +1206,7 @@ int mandar_al_cementerio(jugador* jugador, carta_instancia* muerta)
 int inicializar_jugador(jugador* jugador)
 {
     if(!jugador) 
-        return 0; //Comprobacion de puntero nulo
+        return 0; 
     jugador->HP = 20;
     jugador->mana_actual = 0;
     jugador->mana_maximo = 1;
@@ -1106,7 +1259,7 @@ int menu()
 int seleccionar_mazo(jugador* jugador)
 {
     if(!jugador) 
-        return 0; //Comprobacion de puntero nulo
+        return 0; 
     // Implementacion de la seleccion de mazo para el jugador
     printf("Seleccionando mazo para el jugador...\n");
     
@@ -1191,9 +1344,9 @@ int provisional_generador_de_mazos()
     };
 
     // Asignar ETB de Tirador Relampago
-    cartas[4]->datos.criatura.ETB.ejecutar = efecto_dano_criatura;
-    cartas[4]->datos.criatura.ETB.objetivo_requerido = OBJ_CRIATURA_ENEMIGA;
-    cartas[4]->datos.criatura.ETB.valor = 2;
+    cartas[3]->datos.criatura.ETB.ejecutar = efecto_dano_criatura;
+    cartas[3]->datos.criatura.ETB.objetivo_requerido = OBJ_CRIATURA_ENEMIGA;
+    cartas[3]->datos.criatura.ETB.valor = 2;
 
     // Configurar Trampa de Espinas como artefacto con Flash y ETB
     cartas[9]->datos.artefacto.ETB.ejecutar = efecto_dano_criatura;
@@ -1410,7 +1563,7 @@ int objetivo_sigue_en_campo(jugador* dueno, carta_instancia* objetivo)
     return 0;
 }
 
-int resolver_stack(stack* pila)
+int resolver_stack(stack* pila, partida* match)
 {
     if(!pila)
         return 0;
@@ -1418,8 +1571,12 @@ int resolver_stack(stack* pila)
     while(pila->tope)
     {
         estack* nodo = pop(pila);
+        bool rebote = false;
         if(!nodo)
             continue;
+
+        int id_obj = nodo->ctx.objetivo ? nodo->ctx.objetivo->carta_base->ID : 0;
+
 
         carta* carta = nodo->carta;
         if(!carta || !nodo->ctx.lanzador)
@@ -1445,12 +1602,15 @@ int resolver_stack(stack* pila)
                     break;
 
                 bool colocada = false;
-
+                
                 // Verificar si la casilla sigue libre al momento de resolver
                 if(campo_lanzador->cartas_en_campo[nodo->fila][nodo->col] != NULL)
                 {
+                    rebote = true;
                     carta_instancia* ocupante = campo_lanzador->cartas_en_campo[nodo->fila][nodo->col];
                     printf("La casilla ya esta ocupada, %s choca con %s\n", carta->nombre, ocupante->carta_base->nombre);
+
+                    int ocupante_id = ocupante->carta_base->ID;
 
                     // 1 de dano a la criatura entrante
                     if(criatura->escudo_actual > 0)
@@ -1467,13 +1627,14 @@ int resolver_stack(stack* pila)
                     if(ocupante->vida_actual <= 0)
                     {
                         printf("%s murio del choque!\n", ocupante->carta_base->nombre);
-                        mandar_al_cementerio(nodo->ctx.lanzador, ocupante);
+                        mandar_al_cementerio(nodo->ctx.lanzador, ocupante, carta->ID, CAUSA_CHOQUE);
                     }
 
                     if(criatura->vida_actual <= 0)
                     {
                         printf("%s murio del choque!\n", carta->nombre);
                         agregar_carta_a_lista(nodo->ctx.lanzador->cementerio, carta);
+                        registrar_evento(match->log, nodo->fila, nodo->col, match->turno_actual->numero_turno, ((nodo->ctx.lanzador == match->jugador1) ? 1 : 2), ocupante_id, carta->ID, 0, EV_MUERTE_CRIATURA, CAUSA_CHOQUE);
                         free(criatura);
                     }
                     else
@@ -1490,6 +1651,7 @@ int resolver_stack(stack* pila)
                                     campo_lanzador->cartas_en_campo[fila_actual][i] = criatura;
                                     campo_lanzador->cantidad_cartas_en_campo++;
                                     colocada = true;
+                                    registrar_evento(match->log, fila_actual, i, match->turno_actual->numero_turno, ((nodo->ctx.lanzador == match->jugador1) ? 1 : 2), ocupante_id, carta->ID, 1, EV_MOVER_CRIATURA, CAUSA_CHOQUE);
                                     break;
                                 }
                             }
@@ -1516,9 +1678,7 @@ int resolver_stack(stack* pila)
                 {
                     if(carta->datos.criatura.ETB.objetivo_requerido == OBJ_NINGUNO ||
                     objetivo_sigue_en_campo(nodo->ctx.dueno_objetivo, nodo->ctx.objetivo))
-                    {
                         carta->datos.criatura.ETB.ejecutar(&nodo->ctx);
-                    }
                 }
                 break;
             }
@@ -1569,7 +1729,92 @@ int resolver_stack(stack* pila)
     return 1;
 }
 
+static const char* tipo_evento_a_str(tipo_evento tipo)
+{
+    switch(tipo)
+    {
+        case EV_JUGAR_CARTA:     return "JUGAR_CARTA";
+        case EV_REACCION_PILA:   return "REACCION_PILA";
+        case EV_MOVER_CRIATURA:  return "MOVER_CRIATURA";
+        case EV_DANO_CRIATURA:   return "DANO_CRIATURA";
+        case EV_DANO_JUGADOR:    return "DANO_JUGADOR";
+        case EV_MUERTE_CRIATURA: return "MUERTE_CRIATURA";
+        case EV_ROBAR_CARTAS:    return "ROBAR_CARTAS";
+        default:                 return "DESCONOCIDO";
+    }
+}
 
+static const char* causa_evento_a_str(causa_evento causa)
+{
+    switch(causa)
+    {
+        case CAUSA_ACCION_TURNO: return "ACCION_TURNO";
+        case CAUSA_REACCION:     return "REACCION";
+        case CAUSA_COMBATE:      return "COMBATE";
+        case CAUSA_HECHIZO:      return "HECHIZO";
+        case CAUSA_ETB:          return "ETB";
+        case CAUSA_LTB:          return "LTB";
+        case CAUSA_ACTIVA:       return "ACTIVA";
+        case CAUSA_PASIVA:       return "PASIVA";
+        case CAUSA_CHOQUE:       return "CHOQUE";
+        case CAUSA_REGLA:        return "REGLA";
+        default:                 return "DESCONOCIDA";
+    }
+}
+
+int exportar_log_json(partida* match, const char* ruta_archivo)
+{
+    if(!match || !match->log || !ruta_archivo)
+        return 0;
+
+    FILE* archivo = fopen(ruta_archivo, "w");
+    if(!archivo)
+    {
+        printf("Error: no se pudo crear el archivo %s\n", ruta_archivo);
+        return 0;
+    }
+
+    int ganador = 0;
+    if(match->jugador1->HP > 0 && match->jugador2->HP <= 0)
+        ganador = 1;
+    else if(match->jugador2->HP > 0 && match->jugador1->HP <= 0)
+        ganador = 2;
+
+    long timestamp = (long)time(NULL);
+
+    fprintf(archivo, "{\n");
+    fprintf(archivo, "  \"timestamp\": %ld,\n", timestamp);
+    fprintf(archivo, "  \"ganador\": %d,\n", ganador);
+    fprintf(archivo, "  \"turnos_totales\": %d,\n", match->turno_actual->numero_turno);
+    fprintf(archivo, "  \"hp_final_j1\": %d,\n", match->jugador1->HP);
+    fprintf(archivo, "  \"hp_final_j2\": %d,\n", match->jugador2->HP);
+    fprintf(archivo, "  \"total_eventos\": %d,\n", match->log->cantidad);
+    fprintf(archivo, "  \"eventos\": [\n");
+
+    for(int i = 0; i < match->log->cantidad; i++)
+    {
+        evento_partida* ev = &match->log->eventos[i];
+        fprintf(archivo, "    {\n");
+        fprintf(archivo, "      \"seq\": %d,\n", ev->seq);
+        fprintf(archivo, "      \"turno\": %d,\n", ev->turno);
+        fprintf(archivo, "      \"jugador_id\": %d,\n", ev->jugador_id);
+        fprintf(archivo, "      \"tipo\": \"%s\",\n", tipo_evento_a_str(ev->tipo));
+        fprintf(archivo, "      \"causa\": \"%s\",\n", causa_evento_a_str(ev->causa));
+        fprintf(archivo, "      \"carta_origen_id\": %d,\n", ev->carta_origen_id);
+        fprintf(archivo, "      \"carta_objetivo_id\": %d,\n", ev->carta_objetivo_id);
+        fprintf(archivo, "      \"fila\": %d,\n", ev->fila);
+        fprintf(archivo, "      \"col\": %d,\n", ev->col);
+        fprintf(archivo, "      \"valor\": %d\n", ev->valor);
+        fprintf(archivo, "    }%s\n", (i < match->log->cantidad - 1) ? "," : "");
+    }
+
+    fprintf(archivo, "  ]\n");
+    fprintf(archivo, "}\n");
+
+    fclose(archivo);
+    printf("Log exportado correctamente en: %s\n", ruta_archivo);
+    return 1;
+}
 
 /*
 Seccion de efectos:
@@ -1580,6 +1825,7 @@ Efectos de hechizos al lanzarse
 */
 void efecto_robar_cartas(contexto_efecto* ctx) 
 {
+    int robadas = 0;
     for (int i = 0; i < ctx->valor; i++) 
     {
         elemento_mano_o_mazo* elem = agarrar_carta(ctx->lanzador->mazo);
@@ -1587,9 +1833,14 @@ void efecto_robar_cartas(contexto_efecto* ctx)
         {
             agregar_carta_a_lista(ctx->lanzador->mano, elem->carta);
             free(elem);
+            robadas++;
         }
     }
+    if(robadas > 0)
+        registrar_evento(match->log, -1, -1, match->turno_actual->numero_turno, ((ctx->lanzador == match->jugador1) ? 1 : 2), ctx->carta_id, 0, robadas, EV_ROBAR_CARTAS, ctx->causa);
 }
+
+// No creo que el mill se implemente en el juego final, era un ejemplo de funcion de efecto
 
 void efecto_mill_enemigo(contexto_efecto* ctx) 
 {
@@ -1607,6 +1858,7 @@ void efecto_mill_enemigo(contexto_efecto* ctx)
 void efecto_dano_jugador(contexto_efecto* ctx) 
 {
     ctx->enemigo->HP -= ctx->valor;
+    registrar_evento(match->log, -1, -1, match->turno_actual->numero_turno, ((ctx->lanzador == match->jugador1) ? 1 : 2), ctx->carta_id, 0, ctx->valor, EV_DANO_JUGADOR, ctx->causa);
 }
 
 void efecto_dano_criatura(contexto_efecto* ctx) 
@@ -1614,6 +1866,7 @@ void efecto_dano_criatura(contexto_efecto* ctx)
     if (!ctx->objetivo) 
         return;
 
+    int id_obj = ctx->objetivo->carta_base->ID;
     int dano = ctx->valor;
     int esc = ctx->objetivo->escudo_actual;
 
@@ -1623,15 +1876,18 @@ void efecto_dano_criatura(contexto_efecto* ctx)
 
     dano -= esc;
     if (dano > 0)
+    {
         ctx->objetivo->vida_actual -= dano;
+        registrar_evento(match->log, -1, -1, match->turno_actual->numero_turno, ((ctx->lanzador == match->jugador1) ? 1 : 2), ctx->carta_id, id_obj, dano, EV_DANO_CRIATURA, ctx->causa);
+    }
 
     if (ctx->objetivo->vida_actual <= 0)
-        mandar_al_cementerio(ctx->dueno_objetivo, ctx->objetivo);
+        mandar_al_cementerio(ctx->dueno_objetivo, ctx->objetivo, ctx->carta_id, ctx->causa);
 }
 
 void efecto_matar_criatura(contexto_efecto* ctx) 
 {
     if (!ctx->objetivo) 
         return;
-    mandar_al_cementerio(ctx->dueno_objetivo, ctx->objetivo);
+    mandar_al_cementerio(ctx->dueno_objetivo, ctx->objetivo, ctx->carta_id, ctx->causa);
 }

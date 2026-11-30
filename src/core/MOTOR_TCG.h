@@ -9,8 +9,21 @@ typedef struct jugador jugador;
 typedef struct elemento_mano_o_mazo elemento_mano_o_mazo;
 typedef struct lista_mano_o_mazo lista_mano_o_mazo;
 typedef struct estack estack;
-// Mascara de bits para las 8 keywords (1 byte por carta)
+typedef struct log_partida log_partida;
 
+typedef enum causa_evento
+{
+    CAUSA_ACCION_TURNO,   // Jugar carta en fase principal o movimiento tactico (1 mana)
+    CAUSA_REACCION,       // Flash o instantaneo en pila
+    CAUSA_COMBATE,        // Choque en columnas, trample o triggers de ataque
+    CAUSA_HECHIZO,        // Resolucion de un hechizo
+    CAUSA_ETB,
+    CAUSA_LTB,
+    CAUSA_ACTIVA,
+    CAUSA_PASIVA,
+    CAUSA_CHOQUE,         // Colision y rebote en pila
+    CAUSA_REGLA           // Robo automatico al inicio de turno
+}causa_evento;
 
 typedef enum tipo_carta
 {
@@ -33,6 +46,7 @@ typedef struct partida
     jugador* jugador1;
     jugador* jugador2;
     turno* turno_actual;
+    log_partida* log;
 }partida;
 
 typedef struct contexto_efecto 
@@ -42,6 +56,8 @@ typedef struct contexto_efecto
     carta_instancia* objetivo; // NULL si el efecto no apunta a una criatura
     jugador* dueno_objetivo;   // Necesario para mandar_al_cementerio si muere
     int valor;                 // Magnitud guardada en la carta (ej. 3 de dano, 2 cartas)
+    int carta_id;
+    causa_evento causa;
 }contexto_efecto;
 
 // Puntero a funcion generico para cualquier efecto del juego
@@ -53,7 +69,7 @@ typedef struct efecto_accion
     efecto_fn ejecutar;
     tipo_objetivo objetivo_requerido;
     int valor;
-} efecto_accion;
+}efecto_accion;
 
 typedef struct datos_hechizo
 {
@@ -71,7 +87,7 @@ typedef struct datos_artefacto
     bool flash;
 } datos_artefacto;
 
-typedef enum keywords
+typedef enum keywords // Mascara de bits para las 8 keywords (1 byte por carta)
 {
     KW_NONE       = 0,
     KW_RUSH       = 1 << 0,
@@ -185,7 +201,41 @@ typedef struct stack
 
 }stack;
 
+typedef enum tipo_evento
+{
+    EV_JUGAR_CARTA,       // Bajar criatura/artefacto o lanzar hechizo
+    EV_REACCION_PILA,     // Apilar carta en ventana de reaccion
+    EV_MOVER_CRIATURA,
+    EV_DANO_CRIATURA,
+    EV_DANO_JUGADOR,
+    EV_MUERTE_CRIATURA,
+    EV_ROBAR_CARTAS
+} tipo_evento;
 
+typedef struct evento_partida
+{
+    int seq;
+    int turno;
+    int jugador_id;       // 1 o 2
+    tipo_evento tipo;
+    causa_evento causa;
+    int carta_origen_id;  // Carta que disparo o ejecuto el evento (0 si es regla)
+    int carta_objetivo_id;// Carta afectada o respondida (0 si no aplica)
+    int fila;             // -1 si no aplica
+    int col;              // -1 si no aplica
+    int valor;            // Siempre numerico: dano, cartas robadas, mana, etc.
+} evento_partida;
+
+struct log_partida
+{
+    evento_partida* eventos;
+    int cantidad;
+    int capacidad;
+};
+
+
+log_partida* inicializar_log();
+int registrar_evento(log_partida* log, int fila, int col, int turno, int jugador_id, int carta_origen, int carta_objetivo, int valor, tipo_evento tipo, causa_evento causa);
 int inicializar_partida(partida* match);
 int iniciar_turno(partida* match);
 carta_instancia* elegir_criatura_campo(jugador* jugador_objetivo);
@@ -193,10 +243,11 @@ int fase_principal(partida* match);
 int declarar_atacantes(partida* match);
 int ventana_reaccion(partida* match);
 int resolver_combate(partida* match);
-int aplicar_dano_criatura(carta_instancia* atacante, jugador* dueno_atacante, carta_instancia* objetivo, int dano, bool permite_trample);
+int aplicar_dano_criatura(carta_instancia* atacante, jugador* dueno_atacante, carta_instancia* objetivo, int dano, bool permite_trample, int fila_obj, int col_obj);
 int fase_combate(partida* match);
 int finalizar_turno(partida* match);
 int bucle_principal();
+int partida_sigue_activa(partida* match);
 elemento_mano_o_mazo* obtener_carta_mano(lista_mano_o_mazo* mano, int indice_mano);
 int jugar_carta(jugador* lanzador, jugador* enemigo, int indice_mano, carta_instancia* objetivo, jugador* dueno_objetivo, int fila, int col);
 int imprimir_campo(jugador* jugador);
@@ -206,9 +257,9 @@ carta_instancia* crear_carta_instancia(carta* carta_base);
 int revolver_mazo(jugador* jugador_actual);
 int imprimir_estado_jugador(jugador* jugador_actual);
 int imprimir_mano(jugador* jugador_actual);
-int mover_criatura(partida* match, jugador* dueno, int f_orig, int c_orig, int f_dest, int c_dest, bool es_accion_tactica);
+int mover_criatura(partida* match, jugador* dueno, int f_orig, int c_orig, int f_dest, int c_dest, bool es_accion_tactica, contexto_efecto* ctx);
 int enderezar_campo(jugador* jugador_actual);
-int mandar_al_cementerio(jugador* jugador, carta_instancia* muerta);
+int mandar_al_cementerio(jugador* dueno, carta_instancia* muerta, int carta_asesina_id, causa_evento causa);
 int inicializar_jugador(jugador* jugador);
 int menu();
 int seleccionar_mazo(jugador* jugador);
@@ -226,7 +277,10 @@ estack* crear_estack(carta* carta, int fila, int col, contexto_efecto ctx);
 estack* push(stack* stack, carta* carta, int fila, int col, contexto_efecto ctx);
 estack* pop(stack* stack);
 int objetivo_sigue_en_campo(jugador* dueno, carta_instancia* objetivo);
-int resolver_stack(stack* pila);
+int resolver_stack(stack* pila, partida* match);
+static const char* tipo_evento_a_str(tipo_evento tipo);
+static const char* causa_evento_a_str(causa_evento causa);
+int exportar_log_json(partida* match, const char* ruta_archivo);
 void efecto_robar_cartas(contexto_efecto* ctx);
 void efecto_mill_enemigo(contexto_efecto* ctx);
 void efecto_dano_jugador(contexto_efecto* ctx);
