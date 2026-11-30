@@ -10,3 +10,9 @@ build/*
 *.swp
 programa
 src/core/programa
+
+# Logs generados en cada partida de prueba
+partida_*.json
+
+# Credenciales futuras (Mongo / Neo4j)
+.env
