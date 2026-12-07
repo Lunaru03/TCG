@@ -16,3 +16,6 @@ partida_*.json
 
 # Credenciales futuras (Mongo / Neo4j)
 .env
+*.kra
+*~
+assets/plantilla_uv.png
