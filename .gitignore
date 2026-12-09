@@ -19,3 +19,5 @@ partida_*.json
 *.kra
 *~
 assets/plantilla_uv.png
+*.blend
+*.blend1

@@ -8,7 +8,7 @@
 #define TEX_WIDTH 128
 #define TEX_HEIGHT 128
 
-// Calcula la normal unitaria con producto cruz
+//Calcula la normal unitaria con producto cruz
 static void calcular_normal_triangulo(punto p1, punto p2, punto p3, float* normal)
 {
     float v1x = p2.x - p1.x, v1y = p2.y - p1.y, v1z = p2.z - p1.z;
@@ -27,7 +27,7 @@ static void calcular_normal_triangulo(punto p1, punto p2, punto p3, float* norma
     }
 }
 
-// Acumula el desplazamiento de una emocion especifica segun su peso actual
+//Acumula el desplazamiento de una emocion especifica segun su peso actual
 static void aplicar_offset_emocion(punto* p, int em, float v, float* x, float* y, float* z)
 {
     (void)z;
@@ -125,7 +125,7 @@ static void aplicar_offset_emocion(punto* p, int em, float v, float* x, float* y
     }
 }
 
-// Calcula la posicion deformada combinando los pesos activos
+//Calcula la posicion deformada combinando los pesos activos
 static void calcular_posicion_villano(villano_3d* v, punto* p, float* x, float* y, float* z)
 {
     *x = p->x;
@@ -139,14 +139,14 @@ static void calcular_posicion_villano(villano_3d* v, punto* p, float* x, float* 
     }
 }
 
-// Genera tu textura procedural de respaldo si aun no existe el PNG
+//Textura procedural de respaldo para el villano si no se encuentra el PNG
 static Texture2D crear_textura_provisional(void)
 {
     Image img = GenImageColor(TEX_WIDTH, TEX_HEIGHT, WHITE);
 
     for(int y = 0; y < TEX_HEIGHT; y++)
     {
-        // Invierte Y para empatar el origen superior de las imagenes en Raylib
+        //Invierte Y para empatar el origen superior de las imagenes en Raylib
         int i = TEX_HEIGHT - 1 - y;
         for(int j = 0; j < TEX_WIDTH; j++)
         {
@@ -223,19 +223,6 @@ int inicializar_villano(villano_3d* v, const char* ruta_textura)
     return 1;
 }
 
-// Recarga el PNG en tiempo real para probar cambios desde Krita sin reiniciar
-void recargar_textura_villano(villano_3d* v, const char* ruta_textura)
-{
-    if(!v || !ruta_textura || !FileExists(ruta_textura))
-        return;
-
-    UnloadTexture(v->textura);
-    v->textura = LoadTexture(ruta_textura);
-    SetTextureFilter(v->textura, TEXTURE_FILTER_BILINEAR);
-    SetTextureWrap(v->textura, TEXTURE_WRAP_CLAMP);
-    puts("Textura del villano recargada");
-}
-
 void cambiar_emocion_villano(villano_3d* v, int nuevo_estado)
 {
     if(!v)
@@ -257,16 +244,16 @@ void actualizar_villano(villano_3d* v, float dt)
     }
 }
 
-// Mezcla el color del spotlight segun el estado emocional actual
+//Mezcla el color del spotlight segun el estado emocional actual
 Vector3 obtener_color_luz_villano(villano_3d* v)
 {
     Vector3 base = { 0.90f, 0.72f, 0.58f };
     if(!v)
         return base;
 
-    Vector3 col_feliz   = { 1.15f, 0.60f, 1.40f }; // Morado siniestro
-    Vector3 col_enojado = { 1.55f, 0.38f, 0.30f }; // Rojo intenso
-    Vector3 col_triste  = { 0.45f, 0.70f, 1.35f }; // Azul frio
+    Vector3 col_feliz   = { 1.15f, 0.60f, 1.40f }; //Morado siniestro
+    Vector3 col_enojado = { 1.55f, 0.38f, 0.30f }; //Rojo intenso
+    Vector3 col_triste  = { 0.45f, 0.70f, 1.35f }; //Azul frio
 
     float suma = v->pesos[0] + v->pesos[1] + v->pesos[2];
     float peso_neutro = fmaxf(0.0f, 1.0f - suma);
@@ -281,7 +268,7 @@ Vector3 obtener_color_luz_villano(villano_3d* v)
 
 static void emitir_vertice_uv(punto* p_base, float x, float y, float z)
 {
-    // Usa las coordenadas base sin deformar para que la textura no se deslice
+    //Usa las coordenadas base sin deformar para que la textura no se deslice
     float u = (p_base->x + 1.0f) * 0.5f;
     float v = (1.0f - p_base->y) * 0.5f;
     rlTexCoord2f(u, v);
@@ -293,7 +280,7 @@ void dibujar_villano(villano_3d* v, Shader shader, Vector3 pos, float escala, fl
     if(!v || !v->triangulos_cara)
         return;
 
-    // Flotacion y balanceo suave en reposo
+    //Flotacion y balanceo suave en reposo
     float t = (float)GetTime();
     float flotacion_y = sinf(t * 1.6f) * 0.10f;
     float giro_y = rot_y + sinf(t * 0.8f) * 4.0f;
@@ -303,7 +290,7 @@ void dibujar_villano(villano_3d* v, Shader shader, Vector3 pos, float escala, fl
 
     BeginShaderMode(shader);
 
-        // Identidad porque rlPushMatrix/rlTranslatef ya llevan los vertices a mundo
+        //Identidad porque rlPushMatrix/rlTranslatef ya llevan los vertices a mundo
         Matrix identidad = MatrixIdentity();
         Vector4 blanco = { 1.0f, 1.0f, 1.0f, 1.0f };
         SetShaderValueMatrix(shader, shader.locs[SHADER_LOC_MATRIX_MODEL], identidad);
@@ -314,7 +301,7 @@ void dibujar_villano(villano_3d* v, Shader shader, Vector3 pos, float escala, fl
             rlRotatef(giro_y, 0.0f, 1.0f, 0.0f);
             rlScalef(escala, escala, escala);
 
-            // 1. Cara frontal texturizada
+            //1. Cara frontal texturizada
             rlBegin(RL_TRIANGLES);
                 rlSetTexture(v->textura.id);
                 rlColor4ub(255, 255, 255, 255);
@@ -347,7 +334,7 @@ void dibujar_villano(villano_3d* v, Shader shader, Vector3 pos, float escala, fl
                     Vector3 normal_rot = Vector3RotateByAxisAngle((Vector3){ n[0], n[1], n[2] }, (Vector3){ 0.0f, 1.0f, 0.0f }, giro_y * DEG2RAD);
                     rlNormal3f(normal_rot.x, normal_rot.y, normal_rot.z);
 
-                    // Garantiza orden antihorario (CCW) para que Raylib no oculte triangulos
+                    //Garantiza orden antihorario (CCW) para que Raylib no oculte triangulos
                     if(!invertir)
                     {
                         emitir_vertice_uv(aux->a, ax, ay, az);
@@ -366,7 +353,7 @@ void dibujar_villano(villano_3d* v, Shader shader, Vector3 pos, float escala, fl
             rlEnd();
             rlDrawRenderBatchActive();
 
-            // 2. Forro interior oscuro para dar volumen solido desde atras
+            //2. Forro interior oscuro para dar volumen solido desde atras
             rlSetTexture(0);
             rlPushMatrix();
                 rlTranslatef(0.0f, 0.0f, -0.015f);
@@ -426,7 +413,7 @@ void dibujar_villano(villano_3d* v, Shader shader, Vector3 pos, float escala, fl
     if(v->modo_alambrico)
         rlDisableWireMode();
 
-    // Opcional: nodos en rojo (como tu tecla 1 de Fase 2)
+    //Opcional: nodos en rojo (como tu tecla 1 de Fase 2)
     if(v->mostrar_puntos)
     {
         punto* p = v->grafo_cara->inicio;
@@ -440,75 +427,6 @@ void dibujar_villano(villano_3d* v, Shader shader, Vector3 pos, float escala, fl
             p = p->sig_punto;
         }
     }
-}
-
-// Color guia por ID_R para facilitar el pintado en Krita/Photopea
-static Color color_por_region(int id_r)
-{
-    switch(id_r)
-    {
-        case 0:  return LIGHTGRAY; // Contorno mandibular
-        case 1:
-        case 2:  return LIME;      // Cejas
-        case 3:
-        case 4:  return SKYBLUE;   // Ojos
-        case 5:
-        case 6:  return GOLD;      // Nariz
-        case 7:
-        case 8:
-        case 9:  return RED;       // Labios y comisuras
-        case 10:
-        case 11: return MAGENTA;   // Pomulos
-        case 12: return ORANGE;    // Frente
-        default: return WHITE;
-    }
-}
-
-// Exporta una guia UV 1024x1024 exacta de tu malla para pintar encima
-int exportar_plantilla_uv(villano_3d* v, const char* ruta_salida)
-{
-    if(!v || !v->triangulos_cara || !ruta_salida)
-        return 0;
-
-    const int tam = 1024;
-    Image img = GenImageColor(tam, tam, (Color){ 20, 20, 26, 255 });
-
-    // Dibujar aristas de los triangulos en gris tenue
-    triangulo* aux = v->triangulos_cara->inicio;
-    while(aux)
-    {
-        int ax = (int)(((aux->a->x + 1.0f) * 0.5f) * (tam - 1));
-        int ay = (int)(((1.0f - aux->a->y) * 0.5f) * (tam - 1));
-        int bx = (int)(((aux->b->x + 1.0f) * 0.5f) * (tam - 1));
-        int by = (int)(((1.0f - aux->b->y) * 0.5f) * (tam - 1));
-        int cx = (int)(((aux->c->x + 1.0f) * 0.5f) * (tam - 1));
-        int cy = (int)(((1.0f - aux->c->y) * 0.5f) * (tam - 1));
-
-        Color linea = { 90, 95, 110, 255 };
-        ImageDrawLine(&img, ax, ay, bx, by, linea);
-        ImageDrawLine(&img, bx, by, cx, cy, linea);
-        ImageDrawLine(&img, cx, cy, ax, ay, linea);
-
-        aux = aux->sig;
-    }
-
-    // Dibujar vertices coloreados por region
-    punto* p = v->grafo_cara->inicio;
-    while(p)
-    {
-        int px = (int)(((p->x + 1.0f) * 0.5f) * (tam - 1));
-        int py = (int)(((1.0f - p->y) * 0.5f) * (tam - 1));
-        ImageDrawCircle(&img, px, py, 3, color_por_region(p->ID_R));
-        p = p->sig_punto;
-    }
-
-    bool ok = ExportImage(img, ruta_salida);
-    UnloadImage(img);
-
-    if(ok)
-        printf("Plantilla UV exportada en: %s\n", ruta_salida);
-
-    return ok ? 1 : 0;
 }
 
 void liberar_villano(villano_3d* v)

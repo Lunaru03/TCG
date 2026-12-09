@@ -9,19 +9,19 @@ uniform sampler2D texture0;
 uniform vec4 colDiffuse;
 uniform vec3 viewPos;
 
-// Luz 1: ambiental y direccional global
+//Luz 1: ambiental y direccional global
 uniform vec3 ambientColor;
 uniform vec3 dirLightDir;
 uniform vec3 dirLightColor;
 
-// Luz 2: spotlight sobre la zona del villano
+//Luz 2: spotlight sobre la zona del villano
 uniform vec3 spotPos;
 uniform vec3 spotDir;
 uniform vec3 spotColor;
 uniform float spotCutOff;
 uniform float spotOuterCutOff;
 
-// Propiedades del material actual
+//Propiedades del material actual
 uniform float matSpecular;
 uniform float matShininess;
 uniform float bumpStrength;
@@ -34,7 +34,7 @@ void main()
     vec4 base = texel * colDiffuse * fragColor;
     vec3 N = normalize(fragNormal);
 
-        // Bump mapping desde el brillo de la textura (zonas oscuras = grietas hundidas)
+        //Bump mapping desde el brillo de la textura (zonas oscuras = grietas hundidas)
     if (bumpStrength > 0.001)
     {
         float h = dot(texel.rgb, vec3(0.299, 0.587, 0.114));
@@ -56,13 +56,13 @@ void main()
 
     vec3 V = normalize(viewPos - fragPosition);
 
-    // 1. Luz direccional global
+    //1. Luz direccional global
     vec3 L_dir = normalize(-dirLightDir);
     float diff_dir = max(dot(N, L_dir), 0.0);
     vec3 H_dir = normalize(L_dir + V);
     float spec_dir = (diff_dir > 0.0) ? pow(max(dot(N, H_dir), 0.0), matShininess) * matSpecular : 0.0;
 
-    // 2. Spotlight con borde suave y atenuacion
+    //2. Spotlight con borde suave y atenuacion
     vec3 L_spot = normalize(spotPos - fragPosition);
     float theta = dot(L_spot, normalize(-spotDir));
     float epsilon = max(spotCutOff - spotOuterCutOff, 0.0001);

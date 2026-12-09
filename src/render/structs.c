@@ -1,4 +1,3 @@
-//#include <GL/glut.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "structs.h"
@@ -20,7 +19,7 @@ lista_triangulos* triangular(grafo* grafo)
         {
             punto* pb = aux2->punto;
             
-            // Filtro 1: Evita regresar en el grafo y evita duplicar caras
+            //Filtro 1: Evita regresar en el grafo y evita duplicar caras
             if(pb->ID > pa->ID)
             {
                 conexion* aux3 = pb->conexiones->inicio;
@@ -28,7 +27,7 @@ lista_triangulos* triangular(grafo* grafo)
                 {
                     punto* pc = aux3->punto; 
                     
-                    // Filtro 2: Garantiza el orden pa < pb < pc
+                    //Filtro 2: Garantiza el orden pa < pb < pc
                     if(pc->ID > pb->ID)
                     {
                         conexion* aux4 = pc->conexiones->inicio;
@@ -36,7 +35,7 @@ lista_triangulos* triangular(grafo* grafo)
                         {
                             if(aux4->punto == pa)
                             {
-                                // Encontramos el ciclo cerrado A->B->C->A
+                                //Encontramos el ciclo cerrado A->B->C->A
                                 inserta_triangulo(triangulos, pa, pb, pc);
                                 break;
                             }
@@ -83,7 +82,7 @@ triangulo* inserta_triangulo(lista_triangulos* triangulos, punto* pa, punto* pb,
     return nuevo;
 }
 
-// Reserva espacio y prepara un nodo de conexion individual
+//Reserva espacio y prepara un nodo de conexion individual
 conexion* crea_econexion(punto* punto_conexion)
 {
     conexion* nuevo=(conexion*)malloc(sizeof(conexion));
@@ -94,7 +93,7 @@ conexion* crea_econexion(punto* punto_conexion)
     return nuevo;
 }
 
-// Inserta la conexion al inicio de la lista de aristas de un vertice
+//Inserta la conexion al inicio de la lista de aristas de un vertice
 conexion* inserta_conexion(punto* punto_conexion, conexiones* conexiones)
 {
     conexion* aux=crea_econexion(punto_conexion);
@@ -111,7 +110,7 @@ conexion* inserta_conexion(punto* punto_conexion, conexiones* conexiones)
     return aux;
 }
 
-// Genera un nuevo punto para el grafo guardando sus caracteristicas
+//Genera un nuevo punto para el grafo guardando sus caracteristicas
 punto* crea_punto(grafo* grafo, float x, float y, float z, int ID_R, int IDM)
 {
     punto* nuevo= (punto*)malloc(sizeof(punto));
@@ -133,7 +132,7 @@ punto* crea_punto(grafo* grafo, float x, float y, float z, int ID_R, int IDM)
     return nuevo;
 }
 
-// Anade el punto recien creado a la lista doblemente enlazada del grafo principal
+//Anade el punto recien creado a la lista doblemente enlazada del grafo principal
 punto* inserta_punto(grafo* grafo, float x, float y, float z, int ID_R, int IDM)
 {
     punto* aux=crea_punto(grafo, x, y, z, ID_R, IDM);
@@ -163,14 +162,13 @@ grafo* crea_grafo()
     return nuevo;
 }
 
-// Lee archivo y puebla el grafo. Valida constantemente para evitar colapsos por lecturas fallidas
+//Lee archivo y puebla el grafo. Valida constantemente para evitar colapsos por lecturas fallidas
 int rellenar_grafo(grafo* grafo)
 {
     if(!grafo)
         return 0;
     int IDR,IDM;
     float x,y,z;
-    char archivo[256];
     char lectura[60];
     FILE *f = fopen("assets/alanv4.txt", "r");
     if(!f)
@@ -178,7 +176,7 @@ int rellenar_grafo(grafo* grafo)
         puts("Error al leer assets/alanv4.txt");
         return 0;
     }
-    // Procesa solo las lineas que esten bien formateadas con los 4 datos
+    //Procesa solo las lineas que esten bien formateadas con los 4 datos
     while (fscanf(f, "%d|%d|%ff|%ff|%ff", &IDR, &IDM, &x, &y, &z ) == 5) 
     {
         punto* nuevo= inserta_punto(grafo, x,y, z,IDR,IDM);
@@ -193,7 +191,6 @@ int generar_aristas(grafo* grafo)
 {
     if(!grafo)
         return 0;
-    char archivo[256];
     int a, b;
     FILE *f = fopen("assets/alana4.txt", "r");
     if(!f)
@@ -218,7 +215,7 @@ int generar_aristas(grafo* grafo)
     return 1;
 }
 
-// Busqueda optimizada desde los dos extremos de la lista al mismo tiempo
+//Busqueda optimizada desde los dos extremos de la lista al mismo tiempo
 punto* buscar_punto(grafo* grafo, int ID)
 {
     if(!grafo || !grafo->inicio)

@@ -18,7 +18,7 @@ void main()
     fragPosition = vec3(matModel * vec4(vertexPosition, 1.0));
     fragTexCoord = vertexTexCoord;
     fragColor = vertexColor;
-    // Transforma las normales correctamente aunque haya escalado
+    //Transforma las normales correctamente aunque haya escalado
     fragNormal = normalize(mat3(transpose(inverse(matModel))) * vertexNormal);
 
     gl_Position = mvp * vec4(vertexPosition, 1.0);
