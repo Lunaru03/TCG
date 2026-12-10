@@ -232,5 +232,317 @@
         "cantidad": 1
       }
     ]
+  },
+  {
+    "_id": 3,
+    "nombre": "Emboscada Flash",
+    "descripcion": "Mazo tempo reactivo centrado en cartas Flash, instantaneos y control de la pila LIFO.",
+    "composicion": [
+      {
+        "carta_id": 2,
+        "cantidad": 3
+      },
+      {
+        "carta_id": 7,
+        "cantidad": 3
+      },
+      {
+        "carta_id": 8,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 17,
+        "cantidad": 3
+      },
+      {
+        "carta_id": 19,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 23,
+        "cantidad": 3
+      },
+      {
+        "carta_id": 24,
+        "cantidad": 3
+      },
+      {
+        "carta_id": 26,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 28,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 30,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 33,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 34,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 35,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 38,
+        "cantidad": 3
+      },
+      {
+        "carta_id": 43,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 44,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 48,
+        "cantidad": 2
+      }
+    ]
+  },
+  {
+    "_id": 4,
+    "nombre": "Telar del Arbitro",
+    "descripcion": "Mazo de control y rampa basado en artefactos pasivos, limpieza de mesa y triggers LTB.",
+    "composicion": [
+      {
+        "carta_id": 1,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 3,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 10,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 11,
+        "cantidad": 3
+      },
+      {
+        "carta_id": 14,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 18,
+        "cantidad": 3
+      },
+      {
+        "carta_id": 21,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 22,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 28,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 29,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 32,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 38,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 41,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 43,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 45,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 46,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 47,
+        "cantidad": 1
+      },
+      {
+        "carta_id": 48,
+        "cantidad": 1
+      },
+      {
+        "carta_id": 49,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 50,
+        "cantidad": 2
+      }
+    ]
+  },
+  {
+    "_id": 5,
+    "nombre": "Falange de Acero",
+    "descripcion": "Mazo midrange de formacion tactica que potencia la primera linea desde la retaguardia.",
+    "composicion": [
+      {
+        "carta_id": 1,
+        "cantidad": 3
+      },
+      {
+        "carta_id": 3,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 5,
+        "cantidad": 3
+      },
+      {
+        "carta_id": 6,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 12,
+        "cantidad": 3
+      },
+      {
+        "carta_id": 13,
+        "cantidad": 3
+      },
+      {
+        "carta_id": 14,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 16,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 20,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 21,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 22,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 25,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 34,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 36,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 39,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 40,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 42,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 47,
+        "cantidad": 2
+      }
+    ]
+  },
+  {
+    "_id": 6,
+    "nombre": "Furia Carmesi",
+    "descripcion": "Mazo burn de ritmo acelerado con criaturas evasivas, Rush y hechizos de dano directo.",
+    "composicion": [
+      {
+        "carta_id": 2,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 4,
+        "cantidad": 3
+      },
+      {
+        "carta_id": 6,
+        "cantidad": 3
+      },
+      {
+        "carta_id": 8,
+        "cantidad": 3
+      },
+      {
+        "carta_id": 9,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 15,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 16,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 19,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 23,
+        "cantidad": 3
+      },
+      {
+        "carta_id": 24,
+        "cantidad": 3
+      },
+      {
+        "carta_id": 26,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 27,
+        "cantidad": 3
+      },
+      {
+        "carta_id": 31,
+        "cantidad": 3
+      },
+      {
+        "carta_id": 35,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 38,
+        "cantidad": 2
+      },
+      {
+        "carta_id": 50,
+        "cantidad": 3
+      }
+    ]
   }
 ]

@@ -4,6 +4,7 @@
 *.exe
 build/*
 !build/.gitkeep
+!build/compilar.sh
 
 # Archivos temporales del editor
 .vscode/
@@ -21,3 +22,7 @@ partida_*.json
 assets/plantilla_uv.png
 *.blend
 *.blend1
+
+.venv/
+__pycache__/
+*.pyc
