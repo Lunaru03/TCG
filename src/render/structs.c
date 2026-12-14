@@ -240,30 +240,6 @@ punto* buscar_punto(grafo* grafo, int ID)
     return NULL;
 }
 
-int imprimir_grafo(grafo* grafo)
-{
-    if(!grafo)
-        return 0;
-    punto* aux=grafo->inicio;
-    while(aux)
-    {
-        printf("ID: %d| Region:%s| x: %f| y:%f| z: %f", aux->ID, diccionario_regiones[aux->ID_R].nombre_Region, aux->x, aux->y, aux->z);
-        conexion* aux2=aux->conexiones->inicio;
-        if(aux2)
-            printf("-> ");
-        while(aux2)
-        {
-            printf("ID:%d", aux2->punto->ID);
-            if(aux2->sig_conexion)
-                printf("-> ");
-            aux2=aux2->sig_conexion;
-        }
-        aux=aux->sig_punto;
-        printf("\n");
-    }
-    return 1;
-}
-
 int liberar_memoria(grafo* grafo)
 {
     if(!grafo || !grafo->inicio)

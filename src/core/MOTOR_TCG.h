@@ -282,7 +282,6 @@ int mandar_al_cementerio(jugador* dueno, carta_instancia* muerta, int carta_ases
 int inicializar_jugador(jugador* jugador);
 int seleccionar_mazo(jugador* jugador, int opcion);
 lista_mano_o_mazo* crear_lista_mano_o_mazo(int capacidad_maxima);
-int provisional_generador_de_mazos();
 elemento_mano_o_mazo* crear_elemento_mano_o_mazo(carta* carta);
 elemento_mano_o_mazo* agregar_carta_a_lista(lista_mano_o_mazo* lista, carta*carta);
 carta* eliminar_carta_jugada(lista_mano_o_mazo* lista, int indice);

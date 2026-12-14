@@ -413,20 +413,6 @@ void dibujar_villano(villano_3d* v, Shader shader, Vector3 pos, float escala, fl
     if(v->modo_alambrico)
         rlDisableWireMode();
 
-    //Opcional: nodos en rojo (como tu tecla 1 de Fase 2)
-    if(v->mostrar_puntos)
-    {
-        punto* p = v->grafo_cara->inicio;
-        float px, py, pz;
-        while(p)
-        {
-            calcular_posicion_villano(v, p, &px, &py, &pz);
-            Vector3 local = Vector3RotateByAxisAngle((Vector3){ px * escala, py * escala, pz * escala }, (Vector3){ 0.0f, 1.0f, 0.0f }, giro_y * DEG2RAD);
-            Vector3 mundo = { pos.x + local.x, pos.y + flotacion_y + local.y, pos.z + local.z };
-            DrawSphere(mundo, 0.025f, RED);
-            p = p->sig_punto;
-        }
-    }
 }
 
 void liberar_villano(villano_3d* v)
